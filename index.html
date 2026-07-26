@@ -1,0 +1,2046 @@
+<!doctype html>
+<html lang="uk" data-visualize-standalone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Симулятор газифікації біомаси</title>
+<style>:root {
+  color-scheme: light dark;
+  background-color: transparent !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --main-surface-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: light-dark(rgb(26 28 31), rgb(255 255 255));
+  --card: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(rgb(255 255 255), rgb(45 45 45));
+  --popover-foreground: var(--foreground);
+  --primary: light-dark(rgb(51 156 255), rgb(131 195 255));
+  --primary-foreground: light-dark(rgb(255 255 255), rgb(13 13 13));
+  --secondary: light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%));
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: light-dark(
+    rgb(26 28 31 / 49.4%),
+    rgb(255 255 255 / 49.8%)
+  );
+  --accent: light-dark(rgb(229 242 255), rgb(13 39 63));
+  --accent-foreground: var(--primary);
+  --destructive: light-dark(rgb(226 85 7), rgb(255 133 73));
+  --border: light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%));
+  --input: light-dark(
+    rgb(26 28 31 / 11.8%),
+    color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+  );
+  --ring: light-dark(rgb(51 156 255), rgb(131 195 255 / 76%));
+  --font-size-base: 14px;
+  --red: light-dark(rgb(186 38 35), rgb(250 66 62));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans: -apple-system, system-ui, "Segoe UI", sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 430;
+  --font-weight-medium: 500;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --radius: 10px;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z'/%3E%3C/svg%3E");
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+  --color-background-primary: var(--background);
+  --color-text-primary: var(--foreground);
+  --color-border-secondary: var(--border);
+}
+
+:root[data-visualize-standalone] {
+  background-color: var(--background) !important;
+}
+
+/* Generic mobile code-block hosts provide light/dark mode but no series palette.
+   AppBlock hosts set all six variables themselves. */
+:root:not([data-app-block-surface]) {
+  --viz-series-1: var(--primary);
+  --viz-series-2: light-dark(#f3883b, #f59a56);
+  --viz-series-3: light-dark(#5dc977, #74d58b);
+  --viz-series-4: light-dark(#eb77b1, #f08fc0);
+  --viz-series-5: light-dark(#9b79ec, #aa91ef);
+  --viz-series-6: light-dark(#3ab9b1, #5acbc2);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html > body {
+  margin: 0;
+  padding: 5px;
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-normal);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+}
+
+:root:not([data-app-block-surface]) > body {
+  padding: 12px;
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+b,
+strong,
+th {
+  font-weight: var(--font-weight-medium);
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table-responsive > .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead th {
+  padding-block: 8px;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 6px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align="right"]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align="center"]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+#widget > :not(.card) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: none;
+  font-size: var(--font-size-tooltip);
+  line-height: var(--line-height-tooltip);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The bundled tooltip runtime owns [data-tooltip]. AppBlock's CSS-only
+   pseudo-tooltip can widen dense grids even while hidden. */
+main [data-tooltip]::after {
+  content: none;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.viz-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: var(--font-weight-medium);
+}
+
+small,
+.text-small,
+.viz-badge {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls > .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls > .form-label > :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+.btn {
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn-primary {
+  border-color: transparent;
+  color: var(--interactive-label-primary-default, var(--primary-foreground));
+  background: var(--interactive-bg-primary-default, var(--foreground));
+  background-clip: padding-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(
+    in srgb,
+    var(--interactive-label-primary-default, var(--primary-foreground)) 50%,
+    transparent
+  );
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: padding-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type="file"] {
+  padding: 0;
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control[type="file"]::file-selector-button {
+  min-height: 26px;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+}
+
+.form-control[type="file"]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type="color"] {
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 32px 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 10px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-check {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"] {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+  background-color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type="checkbox"]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: "";
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+}
+
+.form-check-input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+}
+
+.form-check-input[type="radio"]:checked {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(circle, var(--primary-foreground) 0 2.5px, transparent 3px),
+    var(--primary);
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+  box-shadow: var(--shadow-sm);
+  content: "";
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--primary);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  border: 0;
+  accent-color: var(--primary);
+  background: linear-gradient(
+      color-mix(in srgb, var(--foreground) 7%, transparent),
+      color-mix(in srgb, var(--foreground) 7%, transparent)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    .is-selected
+  ) {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.btn.viz-tile:is([aria-pressed="true"], [aria-selected="true"], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget > svg {
+  width: 100%;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+</style>
+</head>
+<body>
+<div id="biomass-gasification-lab">
+  <style>
+    #biomass-gasification-lab {
+      --background: #f3f7f6;
+      --foreground: #173033;
+      --card: #ffffff;
+      --muted: #607477;
+      --border: #d5e1df;
+      --primary: #0f6f69;
+      --primary-dark: #085651;
+      --cyan: #2b9eb3;
+      --green: #2e8b57;
+      --green-soft: #dcefe3;
+      --amber: #e7a23b;
+      --amber-soft: #fff3dc;
+      --red: #e76f51;
+      --shadow: 0 8px 24px rgba(23, 48, 51, 0.08);
+      min-height: 100%;
+      padding: 14px;
+      background:
+        linear-gradient(rgba(15, 111, 105, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 111, 105, 0.025) 1px, transparent 1px),
+        var(--background);
+      background-size: 24px 24px;
+      color: var(--foreground);
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    #biomass-gasification-lab * {
+      box-sizing: border-box;
+    }
+
+    #biomass-gasification-lab .bgl-header,
+    #biomass-gasification-lab .bgl-panel,
+    #biomass-gasification-lab .bgl-note {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    #biomass-gasification-lab .bgl-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 12px;
+      padding: 13px 16px;
+    }
+
+    #biomass-gasification-lab h1,
+    #biomass-gasification-lab h2,
+    #biomass-gasification-lab p {
+      margin: 0;
+    }
+
+    #biomass-gasification-lab h1 {
+      font-size: clamp(21px, 2.2vw, 32px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    #biomass-gasification-lab h2 {
+      font-size: 16px;
+      line-height: 1.25;
+    }
+
+    #biomass-gasification-lab .bgl-eyebrow {
+      margin-bottom: 4px;
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    #biomass-gasification-lab .bgl-status {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 235px;
+      padding: 9px 12px;
+      border: 1px solid #e5c27f;
+      border-radius: 10px;
+      background: var(--amber-soft);
+      color: #7a4e09;
+    }
+
+    #biomass-gasification-lab .bgl-status.optimal {
+      border-color: #72b58b;
+      background: var(--green-soft);
+      color: #1d653c;
+    }
+
+    #biomass-gasification-lab .bgl-status-icon {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      font-weight: 800;
+    }
+
+    #biomass-gasification-lab .bgl-status strong,
+    #biomass-gasification-lab .bgl-status small {
+      display: block;
+    }
+
+    #biomass-gasification-lab .bgl-status strong {
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    #biomass-gasification-lab .bgl-status small {
+      margin-top: 2px;
+      font-size: 11px;
+    }
+
+    #biomass-gasification-lab .bgl-grid {
+      display: grid;
+      grid-template-columns: minmax(255px, 0.82fr) minmax(420px, 1.45fr) minmax(300px, 0.98fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    #biomass-gasification-lab .bgl-panel {
+      padding: 14px;
+    }
+
+    #biomass-gasification-lab .bgl-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #biomass-gasification-lab .bgl-field {
+      padding-bottom: 11px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #biomass-gasification-lab .bgl-field:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    #biomass-gasification-lab .bgl-label-row,
+    #biomass-gasification-lab .bgl-range-meta,
+    #biomass-gasification-lab .bgl-panel-head,
+    #biomass-gasification-lab .bgl-metrics {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    #biomass-gasification-lab label {
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    #biomass-gasification-lab .bgl-live {
+      color: var(--primary);
+      font-size: 18px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #biomass-gasification-lab select {
+      width: 100%;
+      margin-top: 7px;
+      padding: 9px 10px;
+      border: 1px solid #aec2c0;
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--foreground);
+      font: inherit;
+    }
+
+    #biomass-gasification-lab input[type="range"] {
+      width: 100%;
+      margin: 12px 0 3px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    #biomass-gasification-lab select:focus-visible,
+    #biomass-gasification-lab input:focus-visible {
+      outline: 3px solid rgba(43, 158, 179, 0.35);
+      outline-offset: 2px;
+    }
+
+    #biomass-gasification-lab .bgl-range-meta {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    #biomass-gasification-lab .bgl-optimum {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    #biomass-gasification-lab .bgl-panel-head {
+      align-items: flex-start;
+      margin-bottom: 7px;
+    }
+
+    #biomass-gasification-lab .bgl-chip {
+      padding: 4px 7px;
+      border: 1px solid #91b9b3;
+      border-radius: 6px;
+      background: #eef7f5;
+      color: var(--primary-dark);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #biomass-gasification-lab .bgl-reactor-wrap {
+      position: relative;
+      height: 590px;
+    }
+
+    #biomass-gasification-lab .bgl-reactor {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #biomass-gasification-lab .bgl-reactor text {
+      fill: var(--foreground);
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    #biomass-gasification-lab .bgl-flow {
+      animation: bgl-flow 1.25s linear infinite;
+    }
+
+    #biomass-gasification-lab .bgl-hot {
+      animation: bgl-pulse 1.6s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    #biomass-gasification-lab .bgl-fuel-piece {
+      animation: bgl-settle 3.8s ease-in-out infinite;
+    }
+
+    #biomass-gasification-lab .bgl-gases {
+      display: flex;
+      min-height: 455px;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    #biomass-gasification-lab .bgl-gas-row {
+      display: grid;
+      grid-template-columns: 45px 1fr 58px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #biomass-gasification-lab .bgl-gas-name {
+      font-weight: 750;
+    }
+
+    #biomass-gasification-lab .bgl-gas-name small {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    #biomass-gasification-lab .bgl-bar {
+      position: relative;
+      height: 24px;
+      border-radius: 4px;
+      background:
+        linear-gradient(90deg, transparent 19.6%, var(--border) 20%, transparent 20.4%) 0 0 / 20% 100%,
+        #f8fbfa;
+    }
+
+    #biomass-gasification-lab .bgl-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 4px;
+      transition: width 240ms ease;
+    }
+
+    #biomass-gasification-lab .bgl-bar > i {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 2px;
+      background: var(--foreground);
+      opacity: 0.55;
+    }
+
+    #biomass-gasification-lab .bgl-gas-value {
+      text-align: right;
+      font-size: 13px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #biomass-gasification-lab .gas-co { background: linear-gradient(90deg, #085651, #0f6f69); }
+    #biomass-gasification-lab .gas-h2 { background: linear-gradient(90deg, #1793aa, #2bb7ce); }
+    #biomass-gasification-lab .gas-ch4 { background: linear-gradient(90deg, #e69a1f, #f6b948); }
+    #biomass-gasification-lab .gas-co2 { background: linear-gradient(90deg, #d95745, #e76f51); }
+    #biomass-gasification-lab .gas-n2 { background: linear-gradient(90deg, #647a82, #7b8d93); }
+
+    #biomass-gasification-lab .bgl-metrics {
+      margin: 9px -14px -14px;
+      border-top: 1px solid var(--border);
+    }
+
+    #biomass-gasification-lab .bgl-metrics > div {
+      width: 50%;
+      padding: 14px 8px;
+      text-align: center;
+    }
+
+    #biomass-gasification-lab .bgl-metrics > div + div {
+      border-left: 1px solid var(--border);
+    }
+
+    #biomass-gasification-lab .bgl-metrics span,
+    #biomass-gasification-lab .bgl-metrics small {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    #biomass-gasification-lab .bgl-metrics strong {
+      display: block;
+      margin-top: 3px;
+      color: var(--primary);
+      font-size: 30px;
+      letter-spacing: -0.04em;
+    }
+
+    #biomass-gasification-lab .bgl-effect {
+      grid-column: 1 / -1;
+      padding: 12px 14px;
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      background: rgba(15, 111, 105, 0.07);
+      color: var(--foreground);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    #biomass-gasification-lab .bgl-note {
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      gap: 18px;
+      margin-top: 12px;
+      padding: 14px;
+    }
+
+    #biomass-gasification-lab .bgl-note p:last-child {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    @keyframes bgl-flow {
+      to { stroke-dashoffset: -28; }
+    }
+
+    @keyframes bgl-pulse {
+      50% { opacity: 0.72; transform: scale(1.04); }
+    }
+
+    @keyframes bgl-settle {
+      50% { translate: 0 7px; }
+    }
+
+    @media (max-width: 1040px) {
+      #biomass-gasification-lab .bgl-grid {
+        grid-template-columns: minmax(245px, 0.75fr) minmax(400px, 1.25fr);
+      }
+
+      #biomass-gasification-lab .bgl-output {
+        grid-column: 1 / -1;
+      }
+
+      #biomass-gasification-lab .bgl-gases {
+        min-height: 0;
+        padding: 18px 0;
+      }
+    }
+
+    @media (max-width: 700px) {
+      #biomass-gasification-lab {
+        padding: 8px;
+      }
+
+      #biomass-gasification-lab .bgl-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      #biomass-gasification-lab .bgl-status {
+        width: 100%;
+        min-width: 0;
+      }
+
+      #biomass-gasification-lab .bgl-grid {
+        grid-template-columns: 1fr;
+      }
+
+      #biomass-gasification-lab .bgl-output {
+        grid-column: auto;
+      }
+
+      #biomass-gasification-lab .bgl-reactor-wrap {
+        height: 500px;
+      }
+
+      #biomass-gasification-lab .bgl-note {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+    }
+
+    @media (max-width: 390px) {
+      #biomass-gasification-lab .bgl-reactor-wrap {
+        height: 430px;
+      }
+
+      #biomass-gasification-lab .bgl-panel-head {
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #biomass-gasification-lab *,
+      #biomass-gasification-lab *::before,
+      #biomass-gasification-lab *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+
+  <header class="bgl-header">
+    <div>
+      <p class="bgl-eyebrow">Автономна інженерна модель</p>
+      <h1>Газифікація біомаси та вуглецевого палива</h1>
+    </div>
+    <div class="bgl-status optimal" id="bgl-status" role="status" aria-live="polite">
+      <span class="bgl-status-icon" id="bgl-status-icon">✓</span>
+      <span>
+        <strong id="bgl-status-label">Оптимальний режим</strong>
+        <small id="bgl-status-detail">Деревина · φ 0,33 · H/D 0,55</small>
+      </span>
+    </div>
+  </header>
+
+  <div class="bgl-grid">
+    <aside class="bgl-panel bgl-controls" aria-label="Параметри моделювання">
+      <div class="bgl-field">
+        <label for="bgl-fuel">Вид палива</label>
+        <select id="bgl-fuel">
+          <option value="wood">Деревина</option>
+          <option value="charcoal">Деревне вугілля</option>
+          <option value="straw">Солома / брикети</option>
+        </select>
+        <div class="bgl-range-meta">
+          <span>Подача палива 5 кг/год</span>
+          <span id="bgl-stoich">4,6 нм³/кг</span>
+        </div>
+      </div>
+
+      <div class="bgl-field">
+        <div class="bgl-label-row">
+          <label for="bgl-phi">Подача повітря</label>
+          <strong class="bgl-live" id="bgl-phi-value">φ = 0,33</strong>
+        </div>
+        <input id="bgl-phi" type="range" min="0.15" max="0.50" step="0.01" value="0.33">
+        <div class="bgl-range-meta">
+          <span>0,15</span>
+          <span class="bgl-optimum">оптимум 0,30–0,35</span>
+          <span>0,50</span>
+        </div>
+        <div class="bgl-range-meta">
+          <span id="bgl-air-flow">7,59 нм³/год</span>
+          <span id="bgl-air-speed">0,067 м/с</span>
+        </div>
+      </div>
+
+      <div class="bgl-field">
+        <div class="bgl-label-row">
+          <label for="bgl-height">Висота робочої зони</label>
+          <strong class="bgl-live" id="bgl-height-value">110 мм</strong>
+        </div>
+        <input id="bgl-height" type="range" min="40" max="200" step="5" value="110">
+        <div class="bgl-range-meta">
+          <span>40 мм</span>
+          <span class="bgl-optimum">H/D 0,50–0,60</span>
+          <span>200 мм</span>
+        </div>
+      </div>
+
+      <div class="bgl-field">
+        <div class="bgl-label-row">
+          <label for="bgl-size">Розмір шматків</label>
+          <strong class="bgl-live" id="bgl-size-value">35 мм</strong>
+        </div>
+        <input id="bgl-size" type="range" min="10" max="80" step="5" value="35">
+        <div class="bgl-range-meta">
+          <span>10 мм</span>
+          <span class="bgl-optimum" id="bgl-size-optimum">25–45 мм</span>
+          <span>80 мм</span>
+        </div>
+      </div>
+
+      <div class="bgl-field">
+        <div class="bgl-label-row">
+          <label for="bgl-moisture">Вологість палива</label>
+          <strong class="bgl-live" id="bgl-moisture-value">15%</strong>
+        </div>
+        <input id="bgl-moisture" type="range" min="2" max="50" step="1" value="15">
+        <div class="bgl-range-meta">
+          <span>2%</span>
+          <span class="bgl-optimum" id="bgl-moisture-optimum">10–20%</span>
+          <span>50%</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="bgl-panel" aria-labelledby="bgl-reactor-title">
+      <div class="bgl-panel-head">
+        <div>
+          <p class="bgl-eyebrow">Зворотний процес</p>
+          <h2 id="bgl-reactor-title">Робоча зона газогенератора</h2>
+        </div>
+        <span class="bgl-chip" id="bgl-reactor-chip">Деревина · W 15% · Ø 200 мм</span>
+      </div>
+      <div class="bgl-reactor-wrap">
+        <svg class="bgl-reactor" viewBox="0 0 500 650" role="img" aria-labelledby="bgl-svg-title bgl-svg-desc">
+          <title id="bgl-svg-title">Анімований розріз газогенератора зворотного процесу</title>
+          <desc id="bgl-svg-desc">Паливо опускається крізь зони сушіння, піролізу, окиснення та відновлення. Повітря надходить збоку, генераторний газ виходить знизу.</desc>
+          <defs>
+            <linearGradient id="bgl-steel" x1="0" x2="1">
+              <stop offset="0" stop-color="#82979a"></stop>
+              <stop offset="0.2" stop-color="#e8f0ef"></stop>
+              <stop offset="0.5" stop-color="#ffffff"></stop>
+              <stop offset="0.8" stop-color="#afc0c1"></stop>
+              <stop offset="1" stop-color="#667b7f"></stop>
+            </linearGradient>
+            <linearGradient id="bgl-bed" x1="0" y1="0" x2="0" y2="1">
+              <stop id="bgl-bed-top" offset="0" stop-color="#b77a3c"></stop>
+              <stop id="bgl-bed-mid" offset="0.34" stop-color="#55402f"></stop>
+              <stop offset="0.58" stop-color="#252a29"></stop>
+              <stop offset="0.73" stop-color="#f06a21"></stop>
+              <stop offset="1" stop-color="#171c1b"></stop>
+            </linearGradient>
+            <radialGradient id="bgl-hot-gradient">
+              <stop offset="0" stop-color="#ffd167"></stop>
+              <stop offset="0.45" stop-color="#f26b25"></stop>
+              <stop offset="1" stop-color="#b82e18" stop-opacity="0"></stop>
+            </radialGradient>
+            <marker id="bgl-arrow-cyan" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="#2b9eb3"></path>
+            </marker>
+            <marker id="bgl-arrow-white" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="#ffffff"></path>
+            </marker>
+            <clipPath id="bgl-bed-clip">
+              <path d="M144 92 H356 V510 Q356 535 330 550 H170 Q144 535 144 510 Z"></path>
+            </clipPath>
+          </defs>
+
+          <path d="M130 18 H370 L350 80 H150 Z" fill="url(#bgl-steel)" stroke="#52676a" stroke-width="4"></path>
+          <path d="M118 76 H382 V514 Q382 557 344 579 H156 Q118 557 118 514 Z" fill="url(#bgl-steel)" stroke="#52676a" stroke-width="5"></path>
+          <path d="M144 92 H356 V510 Q356 535 330 550 H170 Q144 535 144 510 Z" fill="url(#bgl-bed)" stroke="#304346" stroke-width="3"></path>
+
+          <g clip-path="url(#bgl-bed-clip)">
+            <rect id="bgl-hot-zone" class="bgl-hot" x="144" y="345" width="212" height="143" fill="url(#bgl-hot-gradient)"></rect>
+            <g id="bgl-fuel-pieces">
+              <rect class="bgl-fuel-piece" x="168" y="112" width="34" height="13" rx="3" transform="rotate(-12 185 118)"></rect>
+              <rect class="bgl-fuel-piece" x="212" y="139" width="34" height="13" rx="3" transform="rotate(14 229 145)"></rect>
+              <rect class="bgl-fuel-piece" x="260" y="112" width="34" height="13" rx="3" transform="rotate(-7 277 118)"></rect>
+              <rect class="bgl-fuel-piece" x="305" y="144" width="34" height="13" rx="3" transform="rotate(17 322 150)"></rect>
+              <rect class="bgl-fuel-piece" x="181" y="180" width="34" height="13" rx="3" transform="rotate(11 198 186)"></rect>
+              <rect class="bgl-fuel-piece" x="238" y="193" width="34" height="13" rx="3" transform="rotate(-13 255 199)"></rect>
+              <rect class="bgl-fuel-piece" x="296" y="190" width="34" height="13" rx="3" transform="rotate(8 313 196)"></rect>
+            </g>
+            <g id="bgl-drops" fill="#7ed3df">
+              <circle cx="185" cy="100" r="4"></circle>
+              <circle cx="226" cy="155" r="3"></circle>
+              <circle cx="278" cy="126" r="4"></circle>
+              <circle cx="319" cy="171" r="3"></circle>
+            </g>
+            <path class="bgl-flow" d="M250 105 V450" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-dasharray="14 16" marker-end="url(#bgl-arrow-white)"></path>
+          </g>
+
+          <g id="bgl-left-nozzle">
+            <path id="bgl-left-pipe" d="M60 345 H146 V385 H60 Q45 365 60 345 Z" fill="url(#bgl-steel)" stroke="#52676a" stroke-width="4"></path>
+            <line id="bgl-air-left" class="bgl-flow" x1="45" y1="365" x2="220" y2="365" stroke="#2b9eb3" stroke-width="5" stroke-dasharray="11 12" marker-end="url(#bgl-arrow-cyan)"></line>
+          </g>
+          <g id="bgl-right-nozzle">
+            <path id="bgl-right-pipe" d="M440 345 H354 V385 H440 Q455 365 440 345 Z" fill="url(#bgl-steel)" stroke="#52676a" stroke-width="4"></path>
+            <line id="bgl-air-right" class="bgl-flow" x1="455" y1="365" x2="280" y2="365" stroke="#2b9eb3" stroke-width="5" stroke-dasharray="11 12" marker-end="url(#bgl-arrow-cyan)"></line>
+          </g>
+
+          <g fill="#d6dfde" stroke="#52676a">
+            <rect x="165" y="506" width="18" height="13" rx="2"></rect>
+            <rect x="194" y="506" width="18" height="13" rx="2"></rect>
+            <rect x="223" y="506" width="18" height="13" rx="2"></rect>
+            <rect x="252" y="506" width="18" height="13" rx="2"></rect>
+            <rect x="281" y="506" width="18" height="13" rx="2"></rect>
+            <rect x="310" y="506" width="18" height="13" rx="2"></rect>
+          </g>
+          <path d="M196 578 H304 V626 H196 Z" fill="url(#bgl-steel)" stroke="#52676a" stroke-width="4"></path>
+          <path class="bgl-flow" d="M250 455 V638" fill="none" stroke="#2b9eb3" stroke-width="7" stroke-dasharray="12 14" marker-end="url(#bgl-arrow-cyan)"></path>
+
+          <g aria-hidden="true">
+            <text x="45" y="148" text-anchor="end">Сушіння</text>
+            <line x1="52" y1="144" x2="138" y2="144" stroke="#aec2c0"></line>
+            <text x="45" y="228" text-anchor="end">Піроліз</text>
+            <line x1="52" y1="224" x2="138" y2="224" stroke="#aec2c0"></line>
+            <text id="bgl-oxidation-label" x="45" y="370" text-anchor="end" fill="#e76f51">Окиснення</text>
+            <line id="bgl-oxidation-line" x1="52" y1="365" x2="138" y2="365" stroke="#e76f51"></line>
+            <text x="45" y="475" text-anchor="end">Відновлення</text>
+            <line x1="52" y1="470" x2="138" y2="470" stroke="#aec2c0"></line>
+            <line id="bgl-gauge" x1="414" y1="345" x2="414" y2="488" stroke="#0f6f69" stroke-width="2"></line>
+            <text id="bgl-gauge-text" x="426" y="411">H 110 мм</text>
+            <text id="bgl-ratio-text" x="426" y="430">H/D 0,55</text>
+          </g>
+          <text x="250" y="646" text-anchor="middle" fill="#2b9eb3">Генераторний газ</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="bgl-panel bgl-output" aria-labelledby="bgl-output-title">
+      <div class="bgl-panel-head">
+        <div>
+          <p class="bgl-eyebrow">Сухий об’єм, %</p>
+          <h2 id="bgl-output-title">Склад генераторного газу</h2>
+        </div>
+      </div>
+      <div class="bgl-gases" id="bgl-gases"></div>
+      <div class="bgl-metrics">
+        <div>
+          <span>Нижча теплота згоряння</span>
+          <strong id="bgl-lhv">5,99</strong>
+          <small>МДж/нм³</small>
+        </div>
+        <div>
+          <span>Температура зони</span>
+          <strong id="bgl-temperature">825</strong>
+          <small>°C</small>
+        </div>
+      </div>
+    </section>
+
+    <div class="bgl-effect" id="bgl-effect">
+      Поточні параметри перебувають у рекомендованій області для деревини.
+    </div>
+  </div>
+
+  <section class="bgl-note">
+    <div>
+      <p class="bgl-eyebrow">Межі застосування</p>
+      <h2>Розрахункова модель</h2>
+    </div>
+    <p>
+      Емпірична апроксимація повітряної газифікації деревини, деревного вугілля
+      та соломи у газогенераторі зворотного процесу. Витрата повітря визначається
+      для подачі палива 5 кг/год. Вологість коригує температуру й реакції водяного
+      газу, розмір частинок — прогрівання та рівномірність шару. Склад наведено
+      на сухій основі без смол і слідових компонентів та нормовано до 100%.
+      Реальну установку потрібно калібрувати за технічним аналізом палива і
+      експериментальними вимірами.
+    </p>
+  </section>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var root = document.getElementById("biomass-gasification-lab");
+      if (!root) return;
+
+      var fuels = {
+        wood: {
+          label: "Деревина",
+          short: "деревини",
+          base: { CO: 22.8, H2: 18.6, CH4: 3.1, CO2: 10.4, N2: 45.1 },
+          refMoisture: 15,
+          moistureRange: [10, 20],
+          sizeRange: [25, 45],
+          stoichAir: 4.6,
+          baseTemperature: 825,
+          color: "#b77a3c",
+          dark: "#55402f"
+        },
+        charcoal: {
+          label: "Деревне вугілля",
+          short: "деревного вугілля",
+          base: { CO: 28.2, H2: 11.2, CH4: 0.9, CO2: 7.8, N2: 51.9 },
+          refMoisture: 5,
+          moistureRange: [2, 10],
+          sizeRange: [15, 35],
+          stoichAir: 8.9,
+          baseTemperature: 920,
+          color: "#3f4543",
+          dark: "#181c1b"
+        },
+        straw: {
+          label: "Солома / брикети",
+          short: "соломи",
+          base: { CO: 20.4, H2: 17.2, CH4: 3.6, CO2: 12.4, N2: 46.4 },
+          refMoisture: 12,
+          moistureRange: [8, 16],
+          sizeRange: [15, 30],
+          stoichAir: 4.3,
+          baseTemperature: 790,
+          color: "#d2a64e",
+          dark: "#87652a"
+        }
+      };
+
+      var gasMeta = [
+        { key: "CO", symbol: "CO", cls: "gas-co" },
+        { key: "H2", symbol: "H₂", cls: "gas-h2" },
+        { key: "CH4", symbol: "CH₄", cls: "gas-ch4" },
+        { key: "CO2", symbol: "CO₂", cls: "gas-co2" },
+        { key: "N2", symbol: "N₂", cls: "gas-n2" }
+      ];
+
+      var elements = {
+        fuel: root.querySelector("#bgl-fuel"),
+        phi: root.querySelector("#bgl-phi"),
+        height: root.querySelector("#bgl-height"),
+        size: root.querySelector("#bgl-size"),
+        moisture: root.querySelector("#bgl-moisture"),
+        gases: root.querySelector("#bgl-gases")
+      };
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function number(value, digits) {
+        return Number(value).toLocaleString("uk-UA", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        });
+      }
+
+      function model(fuelKey, phi, height, size, moisture) {
+        var p = fuels[fuelKey];
+        var airOffset = phi - 0.33;
+        var ratio = height / 200;
+        var lowZone = clamp((0.5 - ratio) / 0.3, 0, 1);
+        var highZone = clamp((ratio - 0.6) / 0.4, 0, 1);
+        var smallFuel = clamp(
+          (p.sizeRange[0] - size) / Math.max(p.sizeRange[0] - 10, 5),
+          0,
+          1
+        );
+        var largeFuel = clamp(
+          (size - p.sizeRange[1]) / Math.max(80 - p.sizeRange[1], 10),
+          0,
+          1
+        );
+        var moistureOffset = moisture - p.refMoisture;
+        var wetOffset = Math.max(moistureOffset, 0);
+        var raw = {
+          CO: p.base.CO - 82 * airOffset * airOffset -
+            17 * Math.max(airOffset, 0) - 3.6 * lowZone - 2.1 * highZone -
+            2.4 * smallFuel - 2.9 * largeFuel - 0.065 * moistureOffset -
+            0.003 * wetOffset * wetOffset,
+          H2: p.base.H2 - 50 * airOffset * airOffset -
+            15 * Math.max(airOffset, 0) - 2.8 * lowZone - 2.2 * highZone -
+            1.7 * smallFuel - 1.8 * largeFuel + 0.12 * moistureOffset -
+            0.0055 * moistureOffset * moistureOffset,
+          CH4: p.base.CH4 - 5 * airOffset + 17 * Math.max(-airOffset, 0) +
+            1.3 * lowZone - 0.35 * highZone + 0.55 * smallFuel +
+            1.35 * largeFuel + 0.018 * wetOffset +
+            0.0007 * wetOffset * wetOffset,
+          CO2: p.base.CO2 + 18 * airOffset +
+            34 * Math.max(airOffset, 0) * Math.max(airOffset, 0) +
+            2.1 * lowZone + 1.05 * highZone + 1.15 * smallFuel +
+            1.55 * largeFuel + 0.12 * moistureOffset +
+            0.003 * wetOffset * wetOffset,
+          N2: p.base.N2 + 35 * airOffset + 1.2 * smallFuel +
+            0.6 * largeFuel + 0.05 * wetOffset
+        };
+
+        var sum = 0;
+        Object.keys(raw).forEach(function (key) {
+          raw[key] = Math.max(raw[key], 0.2);
+          sum += raw[key];
+        });
+        var gas = {};
+        Object.keys(raw).forEach(function (key) {
+          gas[key] = raw[key] / sum * 100;
+        });
+
+        var temperature = Math.round(clamp(
+          p.baseTemperature + 880 * airOffset - 48 * lowZone -
+          34 * highZone - 32 * smallFuel - 42 * largeFuel -
+          5.8 * moistureOffset,
+          480,
+          1100
+        ));
+        var lhv = (gas.CO * 12.63 + gas.H2 * 10.78 + gas.CH4 * 35.8) / 100;
+        var airFlow = phi * 5 * p.stoichAir;
+        var area = Math.PI * 0.2 * 0.2 / 4;
+        var velocity = airFlow / 3600 / area;
+        var coreOptimal = phi >= 0.3 && phi <= 0.35 && ratio >= 0.5 && ratio <= 0.6;
+        var fuelOptimal = size >= p.sizeRange[0] && size <= p.sizeRange[1];
+        var moistureOptimal = moisture >= p.moistureRange[0] && moisture <= p.moistureRange[1];
+        var optimal = coreOptimal && fuelOptimal && moistureOptimal;
+        var label = "Поза оптимальною областю";
+        if (optimal) label = "Оптимальний режим";
+        else if (phi < 0.3) label = "Недостатня подача повітря";
+        else if (phi > 0.35) label = "Надлишок повітря";
+        else if (ratio < 0.5) label = "Замала висота зони";
+        else if (ratio > 0.6) label = "Завелика висота зони";
+        else if (moisture > p.moistureRange[1]) label = "Підвищена вологість";
+        else if (moisture < p.moistureRange[0]) label = "Недостатня вологість";
+        else if (!fuelOptimal) label = "Невдалий розмір палива";
+        else if (coreOptimal) label = "Оптимальні φ та H/D";
+
+        return {
+          gas: gas,
+          temperature: temperature,
+          lhv: lhv,
+          airFlow: airFlow,
+          velocity: velocity,
+          ratio: ratio,
+          optimal: optimal,
+          label: label,
+          fuelOptimal: fuelOptimal,
+          moistureOptimal: moistureOptimal
+        };
+      }
+
+      function setText(selector, value) {
+        var node = root.querySelector(selector);
+        if (node) node.textContent = value;
+      }
+
+      function setAttr(selector, name, value) {
+        var node = root.querySelector(selector);
+        if (node) node.setAttribute(name, String(value));
+      }
+
+      function effectText(result, profile, phi, ratio, moisture, size) {
+        if (result.optimal) {
+          return "Поточні параметри перебувають у рекомендованій області для " +
+            profile.short + ". Частка горючих компонентів і температурний режим збалансовані.";
+        }
+        if (phi > 0.35) {
+          return "Надлишок повітря підвищує температуру та частки CO₂/N₂, але зменшує CO, H₂ і теплоту згоряння газу.";
+        }
+        if (phi < 0.3) {
+          return "Мала подача повітря знижує температуру й повноту конверсії; частка метану може зрости, але підвищується ризик смол і недогазифікованого вуглецю.";
+        }
+        if (ratio < 0.5) {
+          return "Коротка робоча зона зменшує час контакту газу з розжареним вуглецем і послаблює реакції відновлення.";
+        }
+        if (ratio > 0.6) {
+          return "Завелика робоча зона збільшує опір шару та теплові втрати; приріст конверсії після оптимуму зменшується.";
+        }
+        if (moisture > profile.moistureRange[1]) {
+          return "Підвищена вологість витрачає тепло на випаровування, знижує температуру та після помірного максимуму зменшує H₂ і CO.";
+        }
+        if (moisture < profile.moistureRange[0]) {
+          return "Дуже сухе паливо підтримує високу температуру, але обмежує внесок реакції C + H₂O → CO + H₂.";
+        }
+        if (size < profile.sizeRange[0]) {
+          return "Надто дрібне паливо збільшує опір шару й ризик локальних перегрівів.";
+        }
+        return "Завеликі шматки прогріваються повільніше, сприяють каналюванню потоку й неповній конверсії.";
+      }
+
+      function render() {
+        var fuelKey = elements.fuel.value;
+        var p = fuels[fuelKey];
+        var phi = Number(elements.phi.value);
+        var height = Number(elements.height.value);
+        var size = Number(elements.size.value);
+        var moisture = Number(elements.moisture.value);
+        var result = model(fuelKey, phi, height, size, moisture);
+        var refSize = (p.sizeRange[0] + p.sizeRange[1]) / 2;
+        var reference = model(fuelKey, 0.33, 110, refSize, p.refMoisture);
+
+        setText("#bgl-phi-value", "φ = " + number(phi, 2));
+        setText("#bgl-height-value", height + " мм");
+        setText("#bgl-size-value", size + " мм");
+        setText("#bgl-moisture-value", moisture + "%");
+        setText("#bgl-stoich", number(p.stoichAir, 1) + " нм³/кг");
+        setText("#bgl-air-flow", number(result.airFlow, 2) + " нм³/год");
+        setText("#bgl-air-speed", number(result.velocity, 3) + " м/с");
+        setText("#bgl-size-optimum", p.sizeRange[0] + "–" + p.sizeRange[1] + " мм");
+        setText("#bgl-moisture-optimum", p.moistureRange[0] + "–" + p.moistureRange[1] + "%");
+        setText("#bgl-reactor-chip", p.label + " · W " + moisture + "% · Ø 200 мм");
+        setText("#bgl-status-label", result.label);
+        setText("#bgl-status-detail", p.label + " · φ " + number(phi, 2) + " · H/D " + number(result.ratio, 2));
+        setText("#bgl-status-icon", result.optimal ? "✓" : "!");
+        setText("#bgl-lhv", number(result.lhv, 2));
+        setText("#bgl-temperature", String(result.temperature));
+        setText("#bgl-effect", effectText(result, p, phi, result.ratio, moisture, size));
+
+        var status = root.querySelector("#bgl-status");
+        if (status) status.classList.toggle("optimal", result.optimal);
+
+        elements.gases.innerHTML = gasMeta.map(function (item) {
+          var value = result.gas[item.key];
+          var delta = value - reference.gas[item.key];
+          var deltaText = Math.abs(delta) < 0.05 ? "—" :
+            (delta > 0 ? "+" : "−") + number(Math.abs(delta), 1);
+          return '<div class="bgl-gas-row" aria-label="' + item.symbol + ": " + number(value, 1) + '%">' +
+            '<div class="bgl-gas-name">' + item.symbol + "<small>" + deltaText + "</small></div>" +
+            '<div class="bgl-bar"><span class="' + item.cls + '" style="width:' +
+            Math.min(value * 2, 100) + '%"></span><i style="left:' +
+            Math.min(reference.gas[item.key] * 2, 100) + '%"></i></div>' +
+            '<div class="bgl-gas-value">' + number(value, 1) + "%</div></div>";
+        }).join("");
+
+        var zoneHeight = 52 + (height - 40) / 160 * 208;
+        var zoneBottom = 488;
+        var zoneTop = zoneBottom - zoneHeight;
+        var nozzleY = zoneTop + zoneHeight * 0.34;
+        var pipeTop = nozzleY - 20;
+        var pipeBottom = nozzleY + 20;
+        var airWidth = clamp(2.5 + result.airFlow / 4, 3.5, 7);
+        setAttr("#bgl-hot-zone", "y", zoneTop);
+        setAttr("#bgl-hot-zone", "height", zoneHeight);
+        setAttr("#bgl-hot-zone", "opacity", clamp((result.temperature - 480) / 570, 0.28, 1));
+        setAttr("#bgl-left-pipe", "d", "M60 " + pipeTop + " H146 V" + pipeBottom + " H60 Q45 " + nozzleY + " 60 " + pipeTop + " Z");
+        setAttr("#bgl-right-pipe", "d", "M440 " + pipeTop + " H354 V" + pipeBottom + " H440 Q455 " + nozzleY + " 440 " + pipeTop + " Z");
+        setAttr("#bgl-air-left", "y1", nozzleY);
+        setAttr("#bgl-air-left", "y2", nozzleY);
+        setAttr("#bgl-air-left", "stroke-width", airWidth);
+        setAttr("#bgl-air-right", "y1", nozzleY);
+        setAttr("#bgl-air-right", "y2", nozzleY);
+        setAttr("#bgl-air-right", "stroke-width", airWidth);
+        setAttr("#bgl-oxidation-label", "y", nozzleY + 5);
+        setAttr("#bgl-oxidation-line", "y1", nozzleY);
+        setAttr("#bgl-oxidation-line", "y2", nozzleY);
+        setAttr("#bgl-gauge", "y1", zoneTop);
+        setAttr("#bgl-gauge", "y2", zoneBottom);
+        setAttr("#bgl-gauge-text", "y", zoneTop + zoneHeight / 2 - 9);
+        setAttr("#bgl-ratio-text", "y", zoneTop + zoneHeight / 2 + 12);
+        setText("#bgl-gauge-text", "H " + height + " мм");
+        setText("#bgl-ratio-text", "H/D " + number(result.ratio, 2));
+        setAttr("#bgl-bed-top", "stop-color", p.color);
+        setAttr("#bgl-bed-mid", "stop-color", p.dark);
+
+        root.querySelectorAll("#bgl-fuel-pieces rect").forEach(function (piece, index) {
+          piece.setAttribute("fill", index > 4 ? p.dark : p.color);
+          piece.setAttribute("stroke", p.dark);
+        });
+        var drops = root.querySelector("#bgl-drops");
+        if (drops) drops.setAttribute("opacity", String(0.1 + moisture / 50 * 0.8));
+      }
+
+      function setFuelDefaults() {
+        var p = fuels[elements.fuel.value];
+        elements.size.value = String(Math.round((p.sizeRange[0] + p.sizeRange[1]) / 10) * 5);
+        elements.moisture.value = String(p.refMoisture);
+        render();
+      }
+
+      elements.fuel.addEventListener("change", setFuelDefaults);
+      [elements.phi, elements.height, elements.size, elements.moisture].forEach(function (input) {
+        input.addEventListener("input", render);
+        input.addEventListener("change", render);
+      });
+      render();
+    }());
+  </script>
+</div>
+
+<script id="codex-visualization-tooltip">/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-call, typescript/no-unsafe-return */
+// Runs inside the visualization sandbox, not the host webview.
+(() => {
+  if (window.FloatingUIDOM == null) {
+    return;
+  }
+  const { autoUpdate, computePosition, flip, offset, shift, size } =
+    window.FloatingUIDOM;
+  const tooltipPlacements = new Set(["top", "right", "bottom", "left"]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  const hoverDelay = 700;
+  const skipDelay = 300;
+  let activeTrigger = null;
+  let pendingTrigger = null;
+  let tooltip = null;
+  let openTimeout = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let skipDelayUntil = 0;
+
+  const getTrigger = (target) =>
+    target?.nodeType === Node.ELEMENT_NODE
+      ? target.closest("[data-tooltip]")
+      : null;
+  const containsTarget = (trigger, target) =>
+    target?.nodeType != null && trigger.contains(target);
+  const getContent = (trigger) =>
+    trigger.getAttribute("data-tooltip")?.trim() ?? "";
+  const getPlacement = (trigger) => {
+    const placement = trigger.getAttribute("data-tooltip-placement");
+    return tooltipPlacements.has(placement) ? placement : "top";
+  };
+  const getTooltip = () => {
+    if (tooltip == null) {
+      tooltip = document.createElement("div");
+      tooltip.id = tooltipId;
+      tooltip.className = "tooltip";
+      tooltip.setAttribute("role", "tooltip");
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) => {
+    const ids = new Set(
+      (trigger.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute("aria-describedby");
+    } else {
+      trigger.setAttribute("aria-describedby", [...ids].join(" "));
+    }
+  };
+  const clearOpenTimeout = () => {
+    if (openTimeout != null) {
+      window.clearTimeout(openTimeout);
+      openTimeout = null;
+    }
+    pendingTrigger = null;
+  };
+  const closeTooltip = (activateSkipDelay = true) => {
+    clearOpenTimeout();
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+    if (activateSkipDelay) {
+      skipDelayUntil = Date.now() + skipDelay;
+    }
+  };
+  const updatePosition = (trigger, floating) => {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              "--tooltip-available-width",
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              "--tooltip-available-height",
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: "fixed",
+    })
+      .then(({ x, y }) => {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = "visible";
+      })
+      .catch(() => {
+        if (activeTrigger === trigger && request === positionRequest) {
+          closeTooltip(false);
+        }
+      });
+  };
+  const openTooltip = (trigger) => {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    clearOpenTimeout();
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = "hidden";
+    floating.style.transform = "translate(0, 0)";
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    autoUpdateCleanup = autoUpdate(trigger, floating, () => {
+      updatePosition(trigger, floating);
+    });
+  };
+  const requestOpen = (trigger, immediate = false) => {
+    if (
+      getContent(trigger).length === 0 ||
+      activeTrigger === trigger ||
+      pendingTrigger === trigger
+    ) {
+      return;
+    }
+    clearOpenTimeout();
+    pendingTrigger = trigger;
+    const delay =
+      immediate || activeTrigger != null || Date.now() < skipDelayUntil
+        ? 0
+        : hoverDelay;
+    if (delay === 0) {
+      openTooltip(trigger);
+      return;
+    }
+    openTimeout = window.setTimeout(() => {
+      openTimeout = null;
+      pendingTrigger = null;
+      openTooltip(trigger);
+    }, delay);
+  };
+  const handlePointerOpen = (event) => {
+    if (event.pointerType === "touch") {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    requestOpen(trigger);
+  };
+  const handleLeave = (event) => {
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) => {
+    const trigger = getTrigger(event.target);
+    if (trigger?.matches(":focus-visible")) {
+      requestOpen(trigger, true);
+    }
+  };
+  const handleKeyDown = (event) => {
+    if (event.key === "Escape") {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) => {
+    const trigger = getTrigger(event.target);
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const destroy = () => {
+    closeTooltip(false);
+    document.removeEventListener("pointerover", handlePointerOpen);
+    document.removeEventListener("pointerout", handleLeave);
+    document.removeEventListener("focusin", handleFocusIn);
+    document.removeEventListener("focusout", handleLeave);
+    document.removeEventListener("keydown", handleKeyDown);
+    document.removeEventListener("contextmenu", handleContextMenu);
+    tooltip = null;
+  };
+
+  document.addEventListener("pointerover", handlePointerOpen);
+  document.addEventListener("pointerout", handleLeave);
+  document.addEventListener("focusin", handleFocusIn);
+  document.addEventListener("focusout", handleLeave);
+  document.addEventListener("keydown", handleKeyDown);
+  document.addEventListener("contextmenu", handleContextMenu);
+  window.addEventListener("pagehide", destroy, { once: true });
+})();
+</script>
+<script id="codex-visualization-lucide-initialization">(() => {
+  const initialize = () => {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById("codex-visualization-lucide")
+    ?.addEventListener("load", initialize, { once: true });
+})();
+</script>
+</body>
+</html>
